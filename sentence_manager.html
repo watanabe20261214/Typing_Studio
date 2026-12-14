@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>出題表管理ツール</title>
+<style>
+    body { font-family: sans-serif; margin: 20px; }
+    textarea { width: 100%; box-sizing: border-box; }
+    .sentence-item { border-bottom: 1px solid #ccc; padding: 6px 0; }
+    .rank-block { margin-bottom: 20px; }
+    pre { background: #f0f0f0; padding: 10px; white-space: pre-wrap; border: 1px solid #ccc; }
+    .score-detail { font-size: 12px; color: #555; margin-left: 10px; }
+    .setting-box { border: 1px solid #ccc; padding: 10px; margin-bottom: 20px; background: #fafafa; }
+
+.no-split {
+    background-color: #fff8c4 !important; /* 黄色：物語なのに区切りなし */
+}
+
+.end-split {
+    background-color: #c4e9ff !important; /* 水色：末尾が区切り */
+}
+
+.start-split {
+    background-color: #d8ffc4 !important; /* 黄緑：先頭が区切り */
+}
+
+.normal-error {
+    background-color: #ffd0d0 !important; /* 赤：通常モードで区切りあり */
+}
+
+.double-split {
+    background-color: #e0c4ff !important; /* 紫：区切りが連続している */
+}
+
+#downloadBtn {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 9999;
+}
+
+.rank-header {
+    cursor: pointer;
+    user-select: none;
+    background: #eee;
+    padding: 4px 8px;
+}
+
+.rank-content {
+    margin-left: 10px;
+}
+
+</style>
+</head>
+<body>
+
+<h1>出題表管理ツール</h1>
+
+<p>
+このツールは
+<strong>Typing_Studio</strong>フォルダ内にある出題表ファイル
+<strong>sentences_data_001.js ～ sentences_data_100.js</strong>
+を<br>ブラウザのLocalStorageに読み込み、内容を追加・編集し、同名ファイルとしてダウンロード出力するツールです。
+<br>ダウンロードしたファイルをTyping_Studioフォルダ直下に移動し、同名ファイルが存在する場合は上書きしてください。
+<br>※<strong>sentences_data_001.js ～ sentences_data_100.js</strong>の内容を直接書き換えるツールではありませんのでご注意ください。
+</p>
+
+<hr>
+
+<h2>編集ジャンル選択</h2>
+<select id="genreSelect"></select>
+<button id="newGenreBtn" tabindex="-1">新規ジャンル作成</button>
+<button id="reloadFromFiles" tabindex="-1">ファイルから再読み込み</button>
+
+<hr>
+
+<h2>文章追加</h2>
+
+<h3>
+<label>
+    <input type="checkbox" id="storyMode" tabindex="-1">
+    物語作成モード
+</label>
+</h3>
+
+<textarea id="addText" rows="5" placeholder="ここに文章を入力（改行禁止）"></textarea>
+<textarea id="addKana" rows="5" placeholder="ふりがなをここに入力"></textarea>
+
+<button id="autoKanaBtn" tabindex="-1">フリガナ自動生成（漢字→●）</button>
+<button id="addBtn" tabindex="-1">追加（自動ランク判定）</button>
+
+<button id="addSplitBtn" style="display:none;" tabindex="-1">指定箇所に区切り（／→／）挿入</button>
+<button id="removeAllSplitsBtn" tabindex="-1">／→／ 全削除</button>
+<button id="convertDotsBtn" style="display:none;" tabindex="-1">末尾以外の「。」を「。／→／」に置換</button>
+
+<div id="addScoreDisplay" style="margin-top:8px; font-weight:bold;"></div>
+
+
+<hr>
+
+<h2>登録済み文章一覧</h2>
+<button id="normalizeSplitsAll" tabindex="-1">登録済み全文／→／正常化</button>
+
+<h3>通常文編集</h3>
+<button id="recalcAll" tabindex="-1">通常文全体：ランク再判定</button>
+<button id="convertAllNormalKana" tabindex="-1">通常文全体：フリガナ自動生成（漢字→●）</button>
+<button id="removeAllSplitsNormal" tabindex="-1">通常文全体：／→／ 全削除</button>
+<p>
+<button id="openAllNormal" tabindex="-1">通常文全体：展開</button>
+<button id="closeAllNormal" tabindex="-1">通常文全体：折り畳み</button>
+</p><h6>
+<div id="sentenceList"></div>
+</h6>
+
+<h3>物語編集</h3>
+<button id="recalcStory" tabindex="-1">物語全体：ランク再判定</button>
+<button id="convertAllStoryKana" tabindex="-1">物語全体：フリガナ自動生成（漢字→●）</button>
+<button id="removeAllSplitsStory">物語全体：／→／ 全削除</button>
+<button id="convertDotsStory">物語全体：末尾以外の「。」→「。／→／」</button>
+<p>
+<button id="openAllStory" tabindex="-1">物語全体：展開</button>
+<button id="closeAllStory" tabindex="-1">物語全体：折り畳み</button>
+</p><h6>
+<div id="storyEditor"></div>
+</h6>
+
+<hr>
+
+<h2>スコア設定（重み調整）</h2>
+
+<div class="setting-box">
+    <h3>通常文スコア重み</h3>
+    <label>文章長スコア重み: <input id="w_length" type="number" value="1" step="0.1"></label><br>
+
+    <h3>物語文スコア重み</h3>
+    <label>文章長スコア重み（物語）:
+      <input id="w_story_length" type="number" value="0.33" step="0.01">
+    </label>
+    <br>
+
+    <h3>通常文ランク境界値</h3>
+    <label>★1 最大: <input id="b1" type="number" value="10"></label><br>
+    <label>★2 最大: <input id="b2" type="number" value="20"></label><br>
+    <label>★3 最大: <input id="b3" type="number" value="35"></label><br>
+    <label>★4 最大: <input id="b4" type="number" value="55"></label><br>
+
+    <h3>物語ランク境界値</h3>
+    <label>★1 最大: <input id="sb1" type="number" value="40"></label><br>
+    <label>★2 最大: <input id="sb2" type="number" value="70"></label><br>
+    <label>★3 最大: <input id="sb3" type="number" value="110"></label><br>
+    <label>★4 最大: <input id="sb4" type="number" value="160"></label><br>
+
+    <button id="resetSetting" tabindex="-1">初期値に戻す</button>
+</div>
+
+<!--
+<div class="setting-box">
+    <h3>通常文スコア重み</h3>
+    <label>文字種スコア重み: <input id="w_type" type="number" value="1.0" step="0.1"></label><br>
+    <label>文章長スコア重み: <input id="w_length" type="number" value="1.0" step="0.1"></label><br>
+    <label>ローマ字難スコア重み: <input id="w_romaji" type="number" value="1.0" step="0.1"></label><br>
+    <label>英字連続スコア重み: <input id="w_alpha" type="number" value="1.0" step="0.1"></label><br>
+    <label>全角半角混在スコア重み: <input id="w_mix" type="number" value="1.0" step="0.1"></label><br>
+    <label>記号種類スコア重み: <input id="w_symbol" type="number" value="1.0" step="0.1"></label><br><br>
+
+    <h3>物語文スコア重み</h3>
+    <label>文章長スコア重み（物語）:
+      <input id="w_story_length" type="number" value="0.33" step="0.01">
+    </label>
+    <br><br>
+
+    <h3>通常文ランク境界値</h3>
+    <label>★1 最大: <input id="b1" type="number" value="3"></label><br>
+    <label>★2 最大: <input id="b2" type="number" value="6"></label><br>
+    <label>★3 最大: <input id="b3" type="number" value="10"></label><br>
+    <label>★4 最大: <input id="b4" type="number" value="14"></label><br><br>
+
+    <h3>物語ランク境界値</h3>
+    <label>★1 最大: <input id="sb1" type="number" value="3"></label><br>
+    <label>★2 最大: <input id="sb2" type="number" value="6"></label><br>
+    <label>★3 最大: <input id="sb3" type="number" value="10"></label><br>
+    <label>★4 最大: <input id="sb4" type="number" value="14"></label><br><br>
+
+    <button id="resetSetting" tabindex="-1">初期値に戻す</button>
+</div>
+-->
+
+<hr>
+
+<h2>出力内容（右上のダウンロードボタンで出力される出題表ファイルの内容）</h2>
+<pre id="outputJS"></pre>
+
+<button id="downloadBtn" tabindex="-1"
+    title="表示中ジャンルの出題表ファイルをダウンロードします。ダウンロード後、出題表ファイルをTyping_Studioフォルダ直下に移動してください。同名ファイルが存在する場合は上書きしてください。">
+    表示中ジャンルのJS形式出題表ファイルをダウンロード</button>
+
+<!-- sentence_manager.js -->
+<script src="countMinKeys.js"></script>
+<script src="sentence_manager.js"></script>
+
+<!-- typing フォルダのファイルは defer で後から読み込む -->
+<script defer src="sentences_template.js"></script>
+<script defer src="sentences_data_001.js"></script>
+<script defer src="sentences_data_002.js"></script>
+<script defer src="sentences_data_003.js"></script>
+<script defer src="sentences_data_004.js"></script>
+<script defer src="sentences_data_005.js"></script>
+<script defer src="sentences_data_006.js"></script>
+<script defer src="sentences_data_007.js"></script>
+<script defer src="sentences_data_008.js"></script>
+<script defer src="sentences_data_009.js"></script>
+<script defer src="sentences_data_010.js"></script>
+<script defer src="sentences_data_011.js"></script>
+<script defer src="sentences_data_012.js"></script>
+<script defer src="sentences_data_013.js"></script>
+<script defer src="sentences_data_014.js"></script>
+<script defer src="sentences_data_015.js"></script>
+<script defer src="sentences_data_016.js"></script>
+<script defer src="sentences_data_017.js"></script>
+<script defer src="sentences_data_018.js"></script>
+<script defer src="sentences_data_019.js"></script>
+<script defer src="sentences_data_020.js"></script>
+<script defer src="sentences_data_021.js"></script>
+<script defer src="sentences_data_022.js"></script>
+<script defer src="sentences_data_023.js"></script>
+<script defer src="sentences_data_024.js"></script>
+<script defer src="sentences_data_025.js"></script>
+<script defer src="sentences_data_026.js"></script>
+<script defer src="sentences_data_027.js"></script>
+<script defer src="sentences_data_028.js"></script>
+<script defer src="sentences_data_029.js"></script>
+<script defer src="sentences_data_030.js"></script>
+<script defer src="sentences_data_031.js"></script>
+<script defer src="sentences_data_032.js"></script>
+<script defer src="sentences_data_033.js"></script>
+<script defer src="sentences_data_034.js"></script>
+<script defer src="sentences_data_035.js"></script>
+<script defer src="sentences_data_036.js"></script>
+<script defer src="sentences_data_037.js"></script>
+<script defer src="sentences_data_038.js"></script>
+<script defer src="sentences_data_039.js"></script>
+<script defer src="sentences_data_040.js"></script>
+<script defer src="sentences_data_041.js"></script>
+<script defer src="sentences_data_042.js"></script>
+<script defer src="sentences_data_043.js"></script>
+<script defer src="sentences_data_044.js"></script>
+<script defer src="sentences_data_045.js"></script>
+<script defer src="sentences_data_046.js"></script>
+<script defer src="sentences_data_047.js"></script>
+<script defer src="sentences_data_048.js"></script>
+<script defer src="sentences_data_049.js"></script>
+<script defer src="sentences_data_050.js"></script>
+<script defer src="sentences_data_051.js"></script>
+<script defer src="sentences_data_052.js"></script>
+<script defer src="sentences_data_053.js"></script>
+<script defer src="sentences_data_054.js"></script>
+<script defer src="sentences_data_055.js"></script>
+<script defer src="sentences_data_056.js"></script>
+<script defer src="sentences_data_057.js"></script>
+<script defer src="sentences_data_058.js"></script>
+<script defer src="sentences_data_059.js"></script>
+<script defer src="sentences_data_060.js"></script>
+<script defer src="sentences_data_061.js"></script>
+<script defer src="sentences_data_062.js"></script>
+<script defer src="sentences_data_063.js"></script>
+<script defer src="sentences_data_064.js"></script>
+<script defer src="sentences_data_065.js"></script>
+<script defer src="sentences_data_066.js"></script>
+<script defer src="sentences_data_067.js"></script>
+<script defer src="sentences_data_068.js"></script>
+<script defer src="sentences_data_069.js"></script>
+<script defer src="sentences_data_070.js"></script>
+<script defer src="sentences_data_071.js"></script>
+<script defer src="sentences_data_072.js"></script>
+<script defer src="sentences_data_073.js"></script>
+<script defer src="sentences_data_074.js"></script>
+<script defer src="sentences_data_075.js"></script>
+<script defer src="sentences_data_076.js"></script>
+<script defer src="sentences_data_077.js"></script>
+<script defer src="sentences_data_078.js"></script>
+<script defer src="sentences_data_079.js"></script>
+<script defer src="sentences_data_080.js"></script>
+<script defer src="sentences_data_081.js"></script>
+<script defer src="sentences_data_082.js"></script>
+<script defer src="sentences_data_083.js"></script>
+<script defer src="sentences_data_084.js"></script>
+<script defer src="sentences_data_085.js"></script>
+<script defer src="sentences_data_086.js"></script>
+<script defer src="sentences_data_087.js"></script>
+<script defer src="sentences_data_088.js"></script>
+<script defer src="sentences_data_089.js"></script>
+<script defer src="sentences_data_090.js"></script>
+<script defer src="sentences_data_091.js"></script>
+<script defer src="sentences_data_092.js"></script>
+<script defer src="sentences_data_093.js"></script>
+<script defer src="sentences_data_094.js"></script>
+<script defer src="sentences_data_095.js"></script>
+<script defer src="sentences_data_096.js"></script>
+<script defer src="sentences_data_097.js"></script>
+<script defer src="sentences_data_098.js"></script>
+<script defer src="sentences_data_099.js"></script>
+<script defer src="sentences_data_100.js"></script>
+
+</body>
+</html>
