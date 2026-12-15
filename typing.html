@@ -3,13 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Typing Studio</title>
-
-<div id="titleOverlay">
-    <img id="titleLogo" src="typing_logo.webp">
-</div>
-
 <style>
-
 /* body の中だけを隠す（overlay は隠れない） */
 body.hidden { visibility: hidden; }
 body.ready { visibility: visible; }
@@ -29,8 +23,7 @@ body.ready { visibility: visible; }
 #titleLogo {
     width: 90vw;
     max-width: 90vh;
-    opacity: 0;
-    transition: opacity 1s ease;   /* ← これが無いと絶対にフェードインしない */
+    opacity: 1;
 }
 
 #titleOverlay.fadeOutTitle #titleLogo {
@@ -1286,6 +1279,10 @@ body.theme-minimal .flash-red {
 </head>
 
 <body class="hidden">
+
+<div id="titleOverlay">
+    <img id="titleLogo" src="typing_logo.webp">
+</div>
 
 <main class="ts-main">
 
