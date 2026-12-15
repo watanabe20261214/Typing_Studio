@@ -129,6 +129,11 @@ window.addEventListener("DOMContentLoaded", () => {
     const overlay = document.getElementById("titleOverlay");
     const title = document.getElementById("titleLogo");
 
+    // 1. タイトルを5秒かけてフェードイン
+    requestAnimationFrame(() => {
+        title.style.opacity = "1";
+    });
+
     // 2. 5秒後にタイトルをフェードアウト
     setTimeout(() => {
         overlay.classList.add("fadeOutTitle");
