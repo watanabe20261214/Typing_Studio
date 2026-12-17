@@ -129,25 +129,26 @@ window.addEventListener("DOMContentLoaded", () => {
     const overlay = document.getElementById("titleOverlay");
     const title = document.getElementById("titleLogo");
 
-    // 1. タイトルを5秒かけてフェードイン
+    // 1. タイトルを1秒かけてフェードイン
     requestAnimationFrame(() => {
         title.style.opacity = "1";
     });
 
-    // 2. 5秒後にタイトルをフェードアウト
+    // 2. 2秒後にタイトルをフェードアウト
     setTimeout(() => {
+        title.style.opacity = "";
         overlay.classList.add("fadeOutTitle");
-    }, 1000);
+    }, 1500);
 
-    // 3. 6秒後に白画面をフェードアウト
+    // 3. 4秒後に白画面をフェードアウト
     setTimeout(() => {
         overlay.classList.add("fadeOutOverlay");
-    }, 3000);
+    }, 2000);
 
-    // 4. 7秒後に演出レイヤーを削除
+    // 4. 5秒後に演出レイヤーを削除
     setTimeout(() => {
         overlay.remove();
-    }, 4000);
+    }, 3000);
 
     /* ------------------------------
        1. テーマ復元（新仕様）
