@@ -460,8 +460,9 @@ themeSelect.addEventListener("change", () => {
 
     localStorage.setItem("savedTheme", theme);
 });
+
 /* ------------------------------
-   Shift + Delete またはダブルクリックでリセット
+   Shift + Delete でリセット
 ------------------------------ */
 document.addEventListener("keydown", (e) => {
     if (e.shiftKey && e.key === "Delete") {
@@ -470,10 +471,6 @@ document.addEventListener("keydown", (e) => {
     }
 });
 
-document.addEventListener("dblclick", (e) => {
-    e.preventDefault();
-    resetAll();
-});
 /* ------------------------------
    出題候補プール取得
 ------------------------------ */
